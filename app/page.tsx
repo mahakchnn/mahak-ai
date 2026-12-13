@@ -20,8 +20,16 @@ function Linkified({ text }: { text: string }) {
           return <a key={i} href={`mailto:${part}`}>{part}</a>;
         }
         if (/^(https?:\/\/|linkedin\.com\/)/.test(part)) {
-          const href = part.startsWith("http") ? part : `https://${part}`;
-          return <a key={i} href={href} target="_blank" rel="noopener noreferrer">{part}</a>;
+          // Keep trailing punctuation, such as a sentence-ending period, out of the link.
+          const trail = part.match(/[.,;:!?]+$/)?.[0] ?? "";
+          const url = trail ? part.slice(0, -trail.length) : part;
+          const href = url.startsWith("http") ? url : `https://${url}`;
+          return (
+            <span key={i}>
+              <a href={href} target="_blank" rel="noopener noreferrer">{url}</a>
+              {trail}
+            </span>
+          );
         }
         return <span key={i}>{part}</span>;
       })}
@@ -100,6 +108,17 @@ export default function Home() {
     const el = logRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages]);
+
+  // Scroll the chat log to the n-th question and highlight it briefly.
+  function jumpTo(n: number) {
+    const log = logRef.current;
+    const target = log?.querySelector<HTMLElement>(`[data-q="${n}"]`);
+    if (!log || !target) return;
+    log.scrollTo({ top: target.offsetTop - 12, behavior: "smooth" });
+    target.classList.remove("flash");
+    void target.offsetWidth;
+    target.classList.add("flash");
+  }
 
   async function copyEmail() {
     try {
@@ -195,8 +214,10 @@ export default function Home() {
                       .filter((m) => m.role === "user")
                       .map((m, i) => (
                         <li key={i}>
-                          <span className="num">{String(i + 1).padStart(2, "0")}</span>
-                          <span>{m.content}</span>
+                          <button className="history-item" onClick={() => jumpTo(i)}>
+                            <span className="num">{String(i + 1).padStart(2, "0")}</span>
+                            <span>{m.content}</span>
+                          </button>
                         </li>
                       ))}
                   </ol>
@@ -217,7 +238,11 @@ export default function Home() {
                   </div>
                 ) : (
                   messages.map((m, i) => (
-                    <div key={i} className={`msg ${m.role}`}>
+                    <div
+                      key={i}
+                      className={`msg ${m.role}`}
+                      data-q={m.role === "user" ? messages.slice(0, i).filter((x) => x.role === "user").length : undefined}
+                    >
                       <span className="who">{m.role === "user" ? "You" : "Mahak's AI"}</span>
                       <div className="text">
                         {!m.content ? (

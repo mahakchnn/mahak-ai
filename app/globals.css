@@ -112,11 +112,30 @@ button { font: inherit; color: inherit; }
 .history { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--hair); }
 .history .count { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--tint); color: var(--green); }
 .history ol { list-style: none; margin: 10px 0 0; padding: 0; }
-.history li { display: flex; gap: 12px; padding: 8px 0; font-size: 15px; line-height: 1.45; border-bottom: 1px solid var(--hair); }
+.history li { border-bottom: 1px solid var(--hair); }
+.history-item {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 6px;
+  margin: 0 -6px;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.45;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.history-item:hover { background: var(--tint); }
+.history-item:hover span:last-child { text-decoration: underline; }
+.msg.flash .text { animation: flash 1.4s ease-out; }
+@keyframes flash { 0% { box-shadow: 0 0 0 3px #9fbf92; } 100% { box-shadow: 0 0 0 3px transparent; } }
 .history .num { color: var(--green-70); font-variant-numeric: tabular-nums; }
 
 .panel-chat { display: flex; flex-direction: column; }
 .log {
+  position: relative;
   height: clamp(320px, calc(100vh - 420px), 520px);
   overflow-y: auto;
   padding: 28px 24px;
