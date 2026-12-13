@@ -6,7 +6,9 @@ export const runtime = "nodejs";
 const MODEL = "claude-haiku-5-5";
 const MAX_TURNS = 10; // one turn = one visitor message + one reply
 const MAX_MESSAGE_CHARS = 2000;
-const MAX_OUTPUT_TOKENS = 600;
+// Generous limit: the model may spend part of its budget reasoning before it writes.
+// Answers themselves stay short because the system prompt asks for 2 to 4 sentences.
+const MAX_OUTPUT_TOKENS = 2000;
 const FALLBACK_REPLY =
   "Mahak would be happy to go deeper in a conversation. You can reach her by email (mc2976@cornell.edu) or on LinkedIn (linkedin.com/in/mahakch).";
 
@@ -69,9 +71,12 @@ export async function POST(req: Request) {
             controller.enqueue(encoder.encode(event.delta.text));
           }
         }
+        const final = await stream.finalMessage().catch(() => null);
+        if (final?.stop_reason === "max_tokens") {
+          console.warn("Reply hit the token limit", { usage: final.usage });
+        }
         // Never leave a visitor with an empty reply.
         if (!sentText) {
-          const final = await stream.finalMessage().catch(() => null);
           console.warn("Empty reply from model", { stop_reason: final?.stop_reason });
           controller.enqueue(encoder.encode(FALLBACK_REPLY));
         }
