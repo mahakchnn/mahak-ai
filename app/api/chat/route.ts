@@ -7,6 +7,8 @@ const MODEL = "claude-haiku-5-5";
 const MAX_TURNS = 10; // one turn = one visitor message + one reply
 const MAX_MESSAGE_CHARS = 2000;
 const MAX_OUTPUT_TOKENS = 600;
+const FALLBACK_REPLY =
+  "Mahak would be happy to go deeper in a conversation. You can reach her by email (mc2976@cornell.edu) or on LinkedIn (linkedin.com/in/mahakch).";
 
 const client = new Anthropic(); // reads ANTHROPIC_API_KEY from the environment
 
@@ -59,11 +61,19 @@ export async function POST(req: Request) {
   const encoder = new TextEncoder();
   const readable = new ReadableStream({
     async start(controller) {
+      let sentText = false;
       try {
         for await (const event of stream) {
-          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+          if (event.type === "content_block_delta" && event.delta.type === "text_delta" && event.delta.text) {
+            sentText = true;
             controller.enqueue(encoder.encode(event.delta.text));
           }
+        }
+        // Never leave a visitor with an empty reply.
+        if (!sentText) {
+          const final = await stream.finalMessage().catch(() => null);
+          console.warn("Empty reply from model", { stop_reason: final?.stop_reason });
+          controller.enqueue(encoder.encode(FALLBACK_REPLY));
         }
       } catch (err) {
         console.error("Chat stream error", err);

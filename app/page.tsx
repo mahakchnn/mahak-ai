@@ -163,6 +163,15 @@ export default function Home() {
         reply += decoder.decode(value, { stream: true });
         setMessages([...next, { role: "assistant", content: reply }]);
       }
+      if (!reply.trim()) {
+        setMessages([
+          ...next,
+          {
+            role: "assistant",
+            content: `Mahak would be happy to go deeper in a conversation. You can reach her by email (${CONTACT.email}) or on LinkedIn (linkedin.com/in/mahakch).`,
+          },
+        ]);
+      }
     } catch {
       setMessages([
         ...next,
