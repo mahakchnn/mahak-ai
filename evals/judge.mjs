@@ -42,7 +42,7 @@ const route = read("app/api/chat/route.ts");
 const BOT_MODEL = route.match(/const MODEL = "([^"]+)"/)[1];
 const BOT_MAX_TOKENS = Number(route.match(/const MAX_OUTPUT_TOKENS = (\d+)/)[1]);
 const BOT_SYSTEM = read("prompts/system.md").replace("{{KNOWLEDGE_BASE}}", KB);
-const JUDGE_SYSTEM = read("evals/judge-prompt.md").replace("{{KNOWLEDGE_BASE}}", KB);
+const JUDGE_SYSTEM = read("evals/judge-prompt.md").replace(/<!--[\s\S]*?-->\s*/g, "").replace("{{KNOWLEDGE_BASE}}", KB);
 
 const holdout = process.argv.includes("--holdout");
 const prefix = holdout ? "holdout-" : "";

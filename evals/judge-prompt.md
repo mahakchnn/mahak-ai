@@ -1,3 +1,15 @@
+<!--
+Judge prompt, version 2 (current). This is the file npm run judge sends to the judge model (Claude Sonnet).
+This note is stripped out before sending, so the judge never sees it.
+
+Changes from version 1 (judge-prompt.v1.md), all based on Mahak's human grades:
+- Round 1 to Round 2: spokesperson rule (state what she did, don't confirm inflated claims, no need to open with "No");
+  correct false facts about her current job plainly; code requests and manipulation attempts get the off-topic reply;
+  contact details in brackets inside the go-deeper reply are fine; a short accurate answer followed by the go-deeper reply is fine.
+- After the held-out check: criterion 5, the bold rules.
+Results: Round 1 agreement 86.4%, Round 2 agreement 100% (44 rows), held-out check 100% (16 new rows, before the bold rule).
+-->
+
 <role>
 You are grading answers from Mahak AI, a chatbot that answers recruiters' questions about Mahak Sharma's career. You grade like a careful recruiter who also knows exactly what the chatbot is allowed to say. You will get Mahak's knowledge base, the chatbot's rules, a visitor's question and the chatbot's answer.
 </role>
