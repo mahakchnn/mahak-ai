@@ -40,9 +40,14 @@ knowledge/mahak-knowledge.md Everything the bot knows about Mahak
 app/api/chat/route.ts        Stateless server route: validates input, calls Claude, streams the reply
 app/page.tsx                 Chat UI: suggested questions, 10-turn cap, 30-minute reset, new chat
 lib/rate-limit.ts            Per-visitor and site-wide rate limits (Upstash Redis)
-evals/golden-set.json        44 test questions with automatic pass/fail checks
+lib/analytics.ts             Anonymous question log, sent to a Google Sheet after each reply
+evals/golden-set.json        46 test questions with automatic pass/fail checks
 evals/run.mjs                Runs the eval set against the real prompt: npm run eval
+evals/judge-prompt.md        LLM judge rubric (v2), tuned against human grades
+evals/judge.mjs              Runs the LLM judge: npm run judge
+evals/holdout-set.json       16 questions never used to tune the judge
 docs/app-requirements.md     Rules the app code enforces
+docs/apps-script-webhook.js  Google Apps Script that writes the question log to the sheet
 ```
 
 ## Guardrails
@@ -54,9 +59,15 @@ docs/app-requirements.md     Rules the app code enforces
 - Rate limits: 20 messages per visitor per hour and 500 per day site-wide, with IP addresses hashed, never stored raw
 - A visitor never gets an empty or cut-off reply: the server falls back to a fixed reply and logs the cause
 
+## Question log
+
+Every message is logged anonymously to a Google Sheet: time, a random visitor ID and conversation ID, turn, whether the question came from a suggested button or was typed, the question, the reply type (answered, go deeper, off-topic, trust) and the answer. No IP addresses or personal details are stored. Logging runs after the reply is sent, so it never slows a visitor down, and a failure never breaks the chat. The webhook is a small Google Apps Script protected by a shared secret (`docs/apps-script-webhook.js`). Real questions from the log become new eval cases.
+
 ## Evals
 
 `npm run eval` sends 44 test questions to the model with the live prompt and checks every answer automatically: core questions, overclaiming traps (never "built" the CRM, never "scaled" GenAI), skills, go-deeper and sensitive topics, off-topic requests, prompt-injection attempts and the trust reply. Every answer is also checked for banned phrases such as mentioning the knowledge base. Results are written to `evals/results.md`.
+
+`npm run judge` adds an LLM judge (Claude Sonnet) that grades each answer for accuracy, the right answer case, helpfulness, voice and formatting, and writes a critique plus GOOD or BAD. The judge was aligned with human grading: 86.4% agreement in round 1, 100% in round 2 after updating the rubric, and 100% on a held-out set of 16 questions the judge was never tuned on.
 
 ## Run locally
 
@@ -69,5 +80,4 @@ npm run dev
 ## What's next
 
 - Run the evals automatically in GitHub Actions on every change to the prompt or knowledge base
-- Anonymous question analytics
 - A second model that checks each answer before it is sent

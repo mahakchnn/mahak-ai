@@ -41,12 +41,12 @@ An AI assistant that answers questions about Mahak Sharma's experience, projects
 - Live at https://mahak-ai.vercel.app, deployed from GitHub (mahakchnn/mahak-ai). Commits use mahakchnn@gmail.com.
 - Rate limiting is on (Dec 20, 2026): `lib/rate-limit.ts` with Upstash Redis connected in Vercel. 20 messages per visitor per hour, 500 per day site-wide.
 - Evals: `npm run eval` (46 cases in evals/golden-set.json). Run after any change to prompts/ or knowledge/.
+- Question log is on: lib/analytics.ts sends each message after the reply to a Google Apps Script web app (docs/apps-script-webhook.js) that appends a row to the "Mahak AI question log" sheet. Needs ANALYTICS_WEBHOOK_URL and ANALYTICS_WEBHOOK_SECRET in Vercel; the script's SECRET property must match. No IPs logged.
 - LLM judge: `npm run judge` grades answers with Claude Sonnet using evals/judge-prompt.md (v2). Human alignment: 100% after Round 2, 100% on a 16-question held-out set (evals/holdout-set.json, run with `npm run judge -- --holdout`).
 
 ## Next steps
 1. Run evals in a GitHub Action when `prompts/` or `knowledge/` change (needs an ANTHROPIC_API_KEY repo secret).
-2. Anonymous question analytics to a Google Sheet via an Apps Script webhook (see docs/app-requirements.md).
-3. Later: a second model that checks each answer before sending; logging unanswered questions; optional voice mode.
+2. Later: a second model that checks each answer before sending; logging unanswered questions; optional voice mode.
 
 ## Commands
 - `npm run dev`: local app at http://localhost:3000 (needs `.env.local`)
