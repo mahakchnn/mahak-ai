@@ -37,18 +37,20 @@ An AI assistant that answers questions about Mahak Sharma's experience, projects
 - Colors: cream #F0EBE0 background, forest green #1C341E text. No dark backgrounds or navy.
 - Layout modeled on portfolio.kevinastuhuaman.com/ask, in Mahak's colors.
 
-## Status (Dec 14, 2026)
+## Status (Dec 20, 2026)
 - Live at https://mahak-ai.vercel.app, deployed from GitHub (mahakchnn/mahak-ai). Commits use mahakchnn@gmail.com.
-- Rate limiting code is in `lib/rate-limit.ts`; it is off until Upstash Redis env vars are set in Vercel.
-- Evals: `npm run eval` (44 cases in evals/golden-set.json). Run after any change to prompts/ or knowledge/.
+- Rate limiting is on (Dec 20, 2026): `lib/rate-limit.ts` with Upstash Redis connected in Vercel. 20 messages per visitor per hour, 500 per day site-wide.
+- Evals: `npm run eval` (46 cases in evals/golden-set.json). Run after any change to prompts/ or knowledge/.
+- LLM judge: `npm run judge` grades answers with Claude Sonnet using evals/judge-prompt.md (v2). Human alignment: 100% after Round 2, 100% on a 16-question held-out set (evals/holdout-set.json, run with `npm run judge -- --holdout`).
 
 ## Next steps
-1. Connect Upstash Redis in Vercel so rate limiting turns on.
-2. Run evals in a GitHub Action when `prompts/` or `knowledge/` change (needs an ANTHROPIC_API_KEY repo secret).
-3. Anonymous question analytics to a Google Sheet via an Apps Script webhook (see docs/app-requirements.md).
-4. Later: a second model that checks each answer before sending; logging unanswered questions; optional voice mode.
+1. Run evals in a GitHub Action when `prompts/` or `knowledge/` change (needs an ANTHROPIC_API_KEY repo secret).
+2. Anonymous question analytics to a Google Sheet via an Apps Script webhook (see docs/app-requirements.md).
+3. Later: a second model that checks each answer before sending; logging unanswered questions; optional voice mode.
 
 ## Commands
 - `npm run dev`: local app at http://localhost:3000 (needs `.env.local`)
 - `npm run build`: production build check
 - `npm run eval`: run the eval set (needs ANTHROPIC_API_KEY in `.env.local`)
+- `npm run judge`: LLM judge on the eval set; `-- --reuse` regrades saved answers; `-- --holdout` uses the held-out set
+- `npm run improve-judge`: suggests a revised judge prompt from human grades in evals/alignment-labeled.csv
