@@ -32,15 +32,22 @@ export function classifyReply(answer: string): ReplyType {
 }
 
 export async function logMessage(entry: LogEntry): Promise<void> {
-  if (!URL_ENV || !SECRET_ENV) return;
+  if (!URL_ENV || !SECRET_ENV) {
+    console.warn("Question log is off: ANALYTICS_WEBHOOK_URL or ANALYTICS_WEBHOOK_SECRET is not set");
+    return;
+  }
   try {
-    await fetch(URL_ENV, {
+    const res = await fetch(URL_ENV.trim(), {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" }, // Apps Script reads the raw body
-      body: JSON.stringify({ secret: SECRET_ENV, ...entry }),
+      body: JSON.stringify({ secret: SECRET_ENV.trim(), ...entry }),
       redirect: "follow",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    const text = await res.text();
+    if (!res.ok || !text.includes('"ok":true')) {
+      console.warn("Question log rejected", res.status, text.slice(0, 200));
+    }
   } catch (err) {
     console.warn("Question log failed", err instanceof Error ? err.message : err);
   }
