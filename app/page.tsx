@@ -77,6 +77,24 @@ function Formatted({ text: raw }: { text: string }) {
   );
 }
 
+// Random anonymous IDs for the question log. They identify a browser and a chat, never a person.
+function newId() {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+
+function getVisitorId() {
+  try {
+    let id = localStorage.getItem("mahak-ai-visitor");
+    if (!id) {
+      id = newId();
+      localStorage.setItem("mahak-ai-visitor", id);
+    }
+    return id;
+  } catch {
+    return "";
+  }
+}
+
 export default function Home() {
   // History lives only in page memory: a refresh or a new tab starts a fresh conversation.
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -86,11 +104,13 @@ export default function Home() {
   const lastActivity = useRef(Date.now());
   const logRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const conversationId = useRef(newId());
 
   const turnsUsed = messages.filter((m) => m.role === "user").length;
   const limitReached = turnsUsed >= MAX_TURNS;
 
   function newChat() {
+    conversationId.current = newId();
     setMessages([]);
     setInput("");
     lastActivity.current = Date.now();
@@ -130,12 +150,15 @@ export default function Home() {
     }
   }
 
-  async function send(text: string) {
+  async function send(text: string, source: "chip" | "typed" = "typed") {
     const question = text.trim();
     if (!question || loading || limitReached) return;
 
     let history = messages;
-    if (Date.now() - lastActivity.current > INACTIVITY_MS) history = [];
+    if (Date.now() - lastActivity.current > INACTIVITY_MS) {
+      history = [];
+      conversationId.current = newId();
+    }
     lastActivity.current = Date.now();
 
     // Bring the whole chat panel into view when a conversation starts.
@@ -150,7 +173,10 @@ export default function Home() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next }),
+        body: JSON.stringify({
+          messages: next,
+          meta: { visitorId: getVisitorId(), conversationId: conversationId.current, source },
+        }),
       });
       // Rate limited: show the server's friendly message instead of an error.
       if (res.status === 429) {
@@ -246,7 +272,7 @@ export default function Home() {
                   <div className="starters">
                     <p className="label">Good starting points</p>
                     {SUGGESTED.map((q) => (
-                      <button key={q} className="starter" onClick={() => send(q)}>
+                      <button key={q} className="starter" onClick={() => send(q, "chip")}>
                         {q}
                       </button>
                     ))}
@@ -307,7 +333,7 @@ export default function Home() {
                     </button>
                   </div>
                   <p className="hint">
-                    Press Enter to send. Shift+Enter adds a new line. Please keep confidential information out of the chat.
+                    Press Enter to send. Shift+Enter adds a new line. Please keep confidential information out of the chat. Questions are logged anonymously to improve this assistant.
                   </p>
                 </form>
               )}
