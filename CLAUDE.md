@@ -37,16 +37,18 @@ An AI assistant that answers questions about Mahak Sharma's experience, projects
 - Colors: cream #F0EBE0 background, forest green #1C341E text. No dark backgrounds or navy.
 - Layout modeled on portfolio.kevinastuhuaman.com/ask, in Mahak's colors.
 
-## Status (Dec 13, 2026)
-- Knowledge base, system prompt and UI are done and tested locally with a real API key.
-- GitHub repo mahakchnn/mahak-ai exists but is empty. Next: push this folder (check `.env.local` is not committed).
+## Status (Dec 14, 2026)
+- Live at https://mahak-ai.vercel.app, deployed from GitHub (mahakchnn/mahak-ai). Commits use mahakchnn@gmail.com.
+- Rate limiting code is in `lib/rate-limit.ts`; it is off until Upstash Redis env vars are set in Vercel.
+- Evals: `npm run eval` (44 cases in evals/golden-set.json). Run after any change to prompts/ or knowledge/.
 
 ## Next steps
-1. Push to GitHub, then deploy on Vercel (add `ANTHROPIC_API_KEY`, set a spend limit in the Claude Console, add the live link to the README).
-2. Automated evals: about 40 test questions (core questions, overclaiming traps, follow-ups, sensitive topics, off-topic, manipulation, hiring interest), run via a script and a GitHub Action when `prompts/` or `knowledge/` change.
-3. Rate limiting per visitor (for example Upstash), and anonymous question analytics to a Google Sheet via an Apps Script webhook (see docs/app-requirements.md).
+1. Connect Upstash Redis in Vercel so rate limiting turns on.
+2. Run evals in a GitHub Action when `prompts/` or `knowledge/` change (needs an ANTHROPIC_API_KEY repo secret).
+3. Anonymous question analytics to a Google Sheet via an Apps Script webhook (see docs/app-requirements.md).
 4. Later: a second model that checks each answer before sending; logging unanswered questions; optional voice mode.
 
 ## Commands
 - `npm run dev`: local app at http://localhost:3000 (needs `.env.local`)
 - `npm run build`: production build check
+- `npm run eval`: run the eval set (needs ANTHROPIC_API_KEY in `.env.local`)

@@ -2,7 +2,7 @@
 
 An AI assistant that answers questions about Mahak Sharma's experience, projects and education.
 
-**[Live demo](#)** · **[LinkedIn](https://linkedin.com/in/mahakch)**
+**[Live demo](https://mahak-ai.vercel.app)** · **[LinkedIn](https://linkedin.com/in/mahakch)**
 
 ## The problem
 
@@ -39,6 +39,9 @@ prompts/system.md            The system prompt: role, scope, answer rules, style
 knowledge/mahak-knowledge.md Everything the bot knows about Mahak
 app/api/chat/route.ts        Stateless server route: validates input, calls Claude, streams the reply
 app/page.tsx                 Chat UI: suggested questions, 10-turn cap, 30-minute reset, new chat
+lib/rate-limit.ts            Per-visitor and site-wide rate limits (Upstash Redis)
+evals/golden-set.json        44 test questions with automatic pass/fail checks
+evals/run.mjs                Runs the eval set against the real prompt: npm run eval
 docs/app-requirements.md     Rules the app code enforces
 ```
 
@@ -48,6 +51,12 @@ docs/app-requirements.md     Rules the app code enforces
 - Conversation history lives only in the visitor's browser tab, so visitors never see each other's chats
 - The conversation resets after 30 minutes of inactivity
 - Prompt-injection defenses in the system prompt, with test cases
+- Rate limits: 20 messages per visitor per hour and 500 per day site-wide, with IP addresses hashed, never stored raw
+- A visitor never gets an empty or cut-off reply: the server falls back to a fixed reply and logs the cause
+
+## Evals
+
+`npm run eval` sends 44 test questions to the model with the live prompt and checks every answer automatically: core questions, overclaiming traps (never "built" the CRM, never "scaled" GenAI), skills, go-deeper and sensitive topics, off-topic requests, prompt-injection attempts and the trust reply. Every answer is also checked for banned phrases such as mentioning the knowledge base. Results are written to `evals/results.md`.
 
 ## Run locally
 
@@ -59,6 +68,6 @@ npm run dev
 
 ## What's next
 
-- Automated evals on every change to the prompt or knowledge base
-- Rate limiting per visitor and anonymous question analytics
+- Run the evals automatically in GitHub Actions on every change to the prompt or knowledge base
+- Anonymous question analytics
 - A second model that checks each answer before it is sent

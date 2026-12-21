@@ -152,6 +152,12 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: next }),
       });
+      // Rate limited: show the server's friendly message instead of an error.
+      if (res.status === 429) {
+        const text = await res.text();
+        setMessages([...next, { role: "assistant", content: text }]);
+        return;
+      }
       if (!res.ok || !res.body) throw new Error("Request failed");
 
       const reader = res.body.getReader();

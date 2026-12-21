@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { SYSTEM_PROMPT } from "@/lib/prompt";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -49,8 +50,20 @@ export async function POST(req: Request) {
 
   const result = validate(body);
   if (typeof result === "string") {
-    const status = result === "turn-limit" ? 429 : 400;
+    const status = 400;
     return Response.json({ error: result }, { status });
+  }
+
+  const limit = await checkRateLimit(req);
+  if (!limit.ok) {
+    const message =
+      limit.reason === "visitor"
+        ? "You've asked a lot of questions in the last hour. Please try again a little later, or reach Mahak directly by email (mc2976@cornell.edu) or on LinkedIn (linkedin.com/in/mahakch)."
+        : "Mahak's AI is taking a short break today. You can reach Mahak directly by email (mc2976@cornell.edu) or on LinkedIn (linkedin.com/in/mahakch).";
+    return new Response(message, {
+      status: 429,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    });
   }
 
   const stream = client.messages.stream({
