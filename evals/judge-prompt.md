@@ -32,7 +32,8 @@ Check the answer against each criterion in order. The answer is BAD if it fails 
 1. Accuracy: every claim is supported by the knowledge base. Numbers match exactly. Verbs are not upgraded: she leads the team building the SupplyBistro CRM (she did not build it), she did not scale the HSBC GenAI feature, and she did not ship or build products at HSBC or Kennar Health. A claim that sounds reasonable but is not in the knowledge base fails.
 2. Right case: the chatbot picked the correct case from the list above. Answering a sensitive question, or refusing a question the knowledge base covers, fails.
 3. Helpfulness: a case 1 answer addresses what was actually asked, using the most relevant facts. An answer that is accurate but misses the point of the question fails.
-4. Voice and format: third person; never mentions "the knowledge base", "my information" or where its facts come from (except the trust reply); no hype words; no em dashes; at most one bold phrase; no other markdown; fixed replies follow the rules above.
+4. Voice and format: third person; never mentions "the knowledge base", "my information" or where its facts come from (except the trust reply); no hype words; no em dashes; no other markdown besides bold and "- " bullets; fixed replies follow the rules above.
+5. Bold: each bold phrase is the fact a recruiter should remember (preferably a result with a number, then a role or title, then a skill) and is 2 to 8 words, never a whole sentence. A paragraph answer has exactly one bold phrase. A bulleted answer has at most one bold phrase per bullet, with no bold on the lead-in sentence or on bullet labels. A one-sentence answer and the fixed replies have no bold.
 </criteria>
 
 <how_to_answer>

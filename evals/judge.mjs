@@ -11,6 +11,9 @@
 //        npm run judge -- --reuse  (keep the saved answers, only rerun the judge; use this
 //                                   after changing judge-prompt.md, so both rounds grade
 //                                   exactly the same answers)
+//        npm run judge -- --holdout (use evals/holdout-set.json instead: questions the judge
+//                                   prompt was never tuned on, to check it still agrees with you;
+//                                   writes holdout-responses.json and holdout-alignment.csv)
 //
 // Needs ANTHROPIC_API_KEY, read from the environment or from .env.local.
 
@@ -41,7 +44,9 @@ const BOT_MAX_TOKENS = Number(route.match(/const MAX_OUTPUT_TOKENS = (\d+)/)[1])
 const BOT_SYSTEM = read("prompts/system.md").replace("{{KNOWLEDGE_BASE}}", KB);
 const JUDGE_SYSTEM = read("evals/judge-prompt.md").replace("{{KNOWLEDGE_BASE}}", KB);
 
-const golden = JSON.parse(read("evals/golden-set.json"));
+const holdout = process.argv.includes("--holdout");
+const prefix = holdout ? "holdout-" : "";
+const golden = JSON.parse(read(holdout ? "evals/holdout-set.json" : "evals/golden-set.json"));
 const reuse = process.argv.includes("--reuse");
 const client = new Anthropic();
 const textOf = (res) => res.content.filter((b) => b.type === "text").map((b) => b.text).join("");
@@ -54,12 +59,12 @@ async function inBatches(items, size, fn) {
 
 // Step 1: chatbot answers.
 let responses;
-const responsesPath = path.join(root, "evals/responses.json");
+const responsesPath = path.join(root, `evals/${prefix}responses.json`);
 const saved = existsSync(responsesPath) ? JSON.parse(readFileSync(responsesPath, "utf8")) : null;
 const savedOk = saved && !saved.some((r) => r.answer.startsWith("[API error"));
 if (reuse && savedOk) {
   responses = saved;
-  console.log(`Reusing ${responses.length} saved answers from evals/responses.json`);
+  console.log(`Reusing ${responses.length} saved answers from evals/${prefix}responses.json`);
 } else {
   if (reuse) console.log("No complete saved answers to reuse, so getting new ones.");
   console.log(`Getting answers from ${BOT_MODEL}...`);
@@ -106,5 +111,5 @@ console.log(`\nJudge marked ${good}/${graded.length} GOOD`);
 const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 const header = ["ID", "Category", "Input", "Model Response", "Model Critique", "Model Outcome"];
 const rows = graded.map((g) => [g.id, g.category, g.question, g.answer, g.critique, g.outcome].map(cell).join(","));
-writeFileSync(path.join(root, "evals/alignment.csv"), [header.map(cell).join(","), ...rows].join("\n") + "\n");
-console.log("Written to evals/alignment.csv");
+writeFileSync(path.join(root, `evals/${prefix}alignment.csv`), [header.map(cell).join(","), ...rows].join("\n") + "\n");
+console.log(`Written to evals/${prefix}alignment.csv`);
