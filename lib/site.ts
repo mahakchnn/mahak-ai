@@ -4,40 +4,44 @@ export const CONTACT = {
   github: "https://github.com/mahakchnn/mahak-ai",
 };
 
-export const SUGGESTED = [
-  "What kind of operator is Mahak?",
-  "What is Mahak doing right now?",
-  "What roles is she looking for?",
-];
+// The first message on the page. It is shown only in the UI and never sent to the model.
+export const OPENING =
+  "Mahak works in AI strategy and operations across banking, healthcare and B2B SaaS.";
+export const OPENING_ASK = "Ask anything about her career.";
 
-// Static answers taken word for word from knowledge/mahak-knowledge.md.
-export const QUICK_ANSWERS: { q: string; intro: string; points: string[] }[] = [
-  {
-    q: "What did she do at HSBC?",
-    intro:
-      "As a Product Delivery Manager in digital channel transformation, Mahak brought AI and digital channels live for customer service in a highly regulated global bank.",
-    points: [
-      "GenAI chat summarization: led launch readiness for HSBC's first generative AI feature for contact center agents. The UK became the first market approved under HSBC's Responsible AI policy, with 80% agent adoption in two weeks.",
-      "WhatsApp banking: built the business case and led the launch of WhatsApp banking, cutting cost-to-serve by $3.6M.",
-      "Planning and delivery tracking: introduced tracking of planned versus delivered work, giving senior leaders transparency into delivery and planning gaps. Earned her HSBC's Stakeholder Recognition Award.",
-      "Cloud migration: led the move of chat services to Google Cloud for 5 of 30 markets, all live on schedule and fully compliant.",
-    ],
-  },
-  {
-    q: "What did she do at Kennar Health?",
-    intro:
-      "As the first business hire at an early-stage healthtech startup, Mahak led customer discovery ahead of the company's first proof of concept.",
-    points: [
-      "Mapped workflows across 20+ healthcare providers in 3 segments, including hospitals, doctors and payers, to find where AI could take on manual work.",
-      "Worked closely with engineering to shape the proof of concept around those workflows, and turned her findings into segment-specific value cases.",
-    ],
-  },
-  {
-    q: "Has she led teams?",
-    intro: "Yes. Mahak has led cross-functional teams at both enterprise and startup level.",
-    points: [
-      "SupplyBistro: directed a 6-member team of engineers, QA and product analysts on the Stripe payments integration, and organized about 35 interns into pods.",
-      "HSBC: directed 4 workstreams as program lead, coordinating engineering, compliance and operations across web, mobile chat, chatbot and click-to-call channels.",
-    ],
-  },
-];
+// Suggested questions. Every one is checked in evals/golden-set.json to get a real answer,
+// never the go-deeper or off-topic reply, so a suggestion never leads to a dead end.
+export const QUESTIONS = {
+  fit: "Is she a fit for AI Strategist or AI PM roles?",
+  ai: "What has she done with AI?",
+  now: "What is she doing now?",
+  hsbc: "What did she do at HSBC?",
+  kennar: "What did she do at Kennar Health?",
+  teams: "Has she led teams?",
+  roles: "What roles is she looking for?",
+  study: "Where did she study?",
+} as const;
+
+export type QuestionKey = keyof typeof QUESTIONS;
+
+// Shorter chip labels where the full question is long. The full question is what gets sent.
+export const LABELS: Partial<Record<QuestionKey, string>> = {
+  fit: "Fit for AI Strategist or AI PM roles?",
+};
+
+export const START: QuestionKey[] = ["fit", "ai", "now"];
+
+// What to suggest after each answer, in order of preference. Questions already asked are skipped.
+export const NEXT: Record<QuestionKey, QuestionKey[]> = {
+  fit: ["ai", "teams", "now"],
+  ai: ["hsbc", "kennar", "fit"],
+  now: ["teams", "ai", "roles"],
+  hsbc: ["teams", "kennar", "fit"],
+  kennar: ["fit", "hsbc", "roles"],
+  teams: ["now", "hsbc", "fit"],
+  roles: ["fit", "ai", "teams"],
+  study: ["fit", "ai", "now"],
+};
+
+// Used after a typed question, since the UI cannot tell what it was about.
+export const FALLBACK_NEXT: QuestionKey[] = ["fit", "ai", "now", "teams", "hsbc", "kennar", "roles", "study"];

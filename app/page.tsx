@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CONTACT, QUICK_ANSWERS, SUGGESTED } from "@/lib/site";
+import { CONTACT, FALLBACK_NEXT, LABELS, NEXT, OPENING, OPENING_ASK, QUESTIONS, START, type QuestionKey } from "@/lib/site";
 
-type ChatMessage = { role: "user" | "assistant"; content: string };
+type ChatMessage = { role: "user" | "assistant"; content: string; key?: QuestionKey };
 
 const MAX_TURNS = 10;
 const MAX_CHARS = 2000;
 const INACTIVITY_MS = 30 * 60 * 1000;
+const GO_DEEPER = "Mahak would be happy to go deeper";
 
 // Turn plain emails and linkedin/http links into clickable links.
 function Linkified({ text }: { text: string }) {
@@ -95,25 +96,47 @@ function getVisitorId() {
   }
 }
 
+function keyFor(text: string): QuestionKey | undefined {
+  const t = text.trim().toLowerCase();
+  return (Object.keys(QUESTIONS) as QuestionKey[]).find((k) => QUESTIONS[k].toLowerCase() === t);
+}
+
+function ContactButtons({ onCopy, copied }: { onCopy: () => void; copied: boolean }) {
+  return (
+    <div className="contact-row">
+      <a className="pill pill-solid" href={`mailto:${CONTACT.email}`}>Email Mahak</a>
+      <a className="pill" href={CONTACT.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+      <button className="pill" onClick={onCopy}>{copied ? "Copied" : "Copy email"}</button>
+    </div>
+  );
+}
+
 export default function Home() {
   // History lives only in page memory: a refresh or a new tab starts a fresh conversation.
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
+  const [inlineContact, setInlineContact] = useState(false);
+  const [narrow, setNarrow] = useState(false);
   const lastActivity = useRef(Date.now());
-  const logRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const conversationId = useRef(newId());
 
   const turnsUsed = messages.filter((m) => m.role === "user").length;
-  const limitReached = turnsUsed >= MAX_TURNS;
+  const left = MAX_TURNS - turnsUsed;
+  const limitReached = left <= 0;
 
   function newChat() {
     conversationId.current = newId();
     setMessages([]);
     setInput("");
+    setContactOpen(false);
+    setInlineContact(false);
     lastActivity.current = Date.now();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   // Clear the conversation after 30 minutes without activity.
@@ -124,21 +147,18 @@ export default function Home() {
     return () => clearInterval(timer);
   }, []);
 
+  // Phones get a shorter placeholder so it fits on one line.
   useEffect(() => {
-    const el = logRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages]);
+    const mq = window.matchMedia("(max-width: 560px)");
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
-  // Scroll the chat log to the n-th question and highlight it briefly.
-  function jumpTo(n: number) {
-    const log = logRef.current;
-    const target = log?.querySelector<HTMLElement>(`[data-q="${n}"]`);
-    if (!log || !target) return;
-    log.scrollTo({ top: target.offsetTop - 12, behavior: "smooth" });
-    target.classList.remove("flash");
-    void target.offsetWidth;
-    target.classList.add("flash");
-  }
+  useEffect(() => {
+    if (messages.length) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages]);
 
   async function copyEmail() {
     try {
@@ -148,6 +168,14 @@ export default function Home() {
     } catch {
       window.location.href = `mailto:${CONTACT.email}`;
     }
+  }
+
+  // Suggestions after the last answer: never a question already asked in this chat.
+  function nextKeys(): QuestionKey[] {
+    const asked = new Set(messages.filter((m) => m.role === "user").map((m) => m.key).filter(Boolean));
+    const lastKey = [...messages].reverse().find((m) => m.role === "user")?.key;
+    const pool = lastKey ? [...NEXT[lastKey], ...FALLBACK_NEXT] : FALLBACK_NEXT;
+    return [...new Set(pool)].filter((k) => !asked.has(k)).slice(0, 2);
   }
 
   async function send(text: string, source: "chip" | "typed" = "typed") {
@@ -161,12 +189,10 @@ export default function Home() {
     }
     lastActivity.current = Date.now();
 
-    // Bring the whole chat panel into view when a conversation starts.
-    if (history.length === 0) panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-
-    const next: ChatMessage[] = [...history, { role: "user", content: question }];
+    const next: ChatMessage[] = [...history, { role: "user", content: question, key: keyFor(question) }];
     setMessages([...next, { role: "assistant", content: "" }]);
     setInput("");
+    setInlineContact(false);
     setLoading(true);
 
     try {
@@ -174,7 +200,8 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: next,
+          // Only role and content go to the server, exactly as before.
+          messages: next.map(({ role, content }) => ({ role, content })),
           meta: { visitorId: getVisitorId(), conversationId: conversationId.current, source },
         }),
       });
@@ -218,165 +245,152 @@ export default function Home() {
     }
   }
 
+  const answered = messages.filter((m) => m.role === "assistant" && m.content).length;
+  const lastAnswer = [...messages].reverse().find((m) => m.role === "assistant")?.content ?? "";
+  // A go-deeper reply already shows contact buttons, so skip "Talk to Mahak" right after one.
+  const showTalk = answered >= 2 && !lastAnswer.startsWith(GO_DEEPER);
+  const suggestions = messages.length === 0 ? START : loading ? [] : nextKeys();
+
   return (
-    <>
-      <header className="topbar">
-        <span className="brand">Mahak Sharma</span>
-        <nav aria-label="Links">
-          <a href={CONTACT.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
-          <a href={CONTACT.github} target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href={`mailto:${CONTACT.email}`}>Contact</a>
-        </nav>
-      </header>
-
-      <main className="wrap">
-        <section className="hero">
-          <p className="eyebrow">Mahak&apos;s AI</p>
-          <h1>Ask Mahak&apos;s AI about her career.</h1>
-          <p className="hero-sub">Explore her experience, projects and education, and the roles she is looking for.</p>
-        </section>
-
-        <section className="panel" ref={panelRef} aria-label="Mahak's AI assistant">
-          <div className="panel-bar">
-            <span>Chat</span>
-            <button className="bar-btn" onClick={newChat}>New chat</button>
+    <div className="app">
+      <header className="head">
+        <div className="head-row">
+          <div className="avatar" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/mahak.jpg" alt="" width={44} height={44} />
+            <span className="ai-tag">AI</span>
           </div>
-
-          <div className="panel-body">
-            <div className="panel-intro">
-              <p className="eyebrow">Mahak&apos;s AI</p>
-              <h2>What are you curious about?</h2>
-              <p>Explore her work in AI strategy and operations, the teams she has led, or the kind of role she is looking for.</p>
-              {turnsUsed > 0 && (
-                <div className="history">
-                  <p className="label">Questions in this chat <span className="count">{turnsUsed}</span></p>
-                  <ol>
-                    {messages
-                      .filter((m) => m.role === "user")
-                      .map((m, i) => (
-                        <li key={i}>
-                          <button className="history-item" onClick={() => jumpTo(i)}>
-                            <span className="num">{String(i + 1).padStart(2, "0")}</span>
-                            <span>{m.content}</span>
-                          </button>
-                        </li>
-                      ))}
-                  </ol>
-                </div>
-              )}
-            </div>
-
-            <div className="panel-chat">
-              <div className="log" ref={logRef} aria-live="polite">
-                {messages.length === 0 ? (
-                  <div className="starters">
-                    <p className="label">Good starting points</p>
-                    {SUGGESTED.map((q) => (
-                      <button key={q} className="starter" onClick={() => send(q, "chip")}>
-                        {q}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  messages.map((m, i) => (
-                    <div
-                      key={i}
-                      className={`msg ${m.role}`}
-                      data-q={m.role === "user" ? messages.slice(0, i).filter((x) => x.role === "user").length : undefined}
-                    >
-                      <span className="who">{m.role === "user" ? "You" : "Mahak's AI"}</span>
-                      <div className="text">
-                        {!m.content ? (
-                          <span className="typing">Thinking...</span>
-                        ) : m.role === "assistant" ? (
-                          <Formatted text={m.content} />
-                        ) : (
-                          m.content
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {limitReached ? (
-                <div className="limit">
-                  <p>This conversation has reached its limit.</p>
-                  <button className="ask" onClick={newChat}>Start a new chat</button>
-                </div>
-              ) : (
-                <form
-                  className="composer"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    send(input);
-                  }}
-                >
-                  <label htmlFor="question">Question</label>
-                  <div className="field">
-                    <textarea
-                      id="question"
-                      value={input}
-                      maxLength={MAX_CHARS}
-                      placeholder="Ask about Mahak's experience, projects or education"
-                      rows={2}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          send(input);
-                        }
-                      }}
-                    />
-                    <button className="ask" type="submit" disabled={loading || !input.trim()}>
-                      Ask
-                    </button>
-                  </div>
-                  <p className="hint">
-                    Press Enter to send. Shift+Enter adds a new line. Please keep confidential information out of the chat. Questions are logged anonymously to improve this assistant.
-                  </p>
-                </form>
-              )}
-            </div>
+          <div className="head-text">
+            <h1>Mahak’s AI</h1>
+            <p><span className="wide-only">Answers about </span>Mahak Sharma<span className="wide-only">’s career</span></p>
           </div>
-        </section>
-
-        <details className="quick">
-          <summary>
-            <span>Not sure what to ask?</span>
-            <strong>Browse quick answers</strong>
-          </summary>
-          <div className="quick-list">
-            {QUICK_ANSWERS.map((qa) => (
-              <details key={qa.q} className="qa">
-                <summary>{qa.q}</summary>
-                <p>{qa.intro}</p>
-                <ul>
-                  {qa.points.map((p) => (
-                    <li key={p}>{p}</li>
-                  ))}
-                </ul>
-              </details>
-            ))}
-          </div>
-        </details>
-      </main>
-
-      <footer className="cta">
-        <div className="wrap">
-          <p className="eyebrow">Start a conversation</p>
-          <h2>Looking for an AI strategist who builds?</h2>
-          <div className="cta-actions">
-            <a className="btn solid" href={CONTACT.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
-            <button className="btn" onClick={copyEmail}>{copied ? "Email copied" : "Copy email"}</button>
-            <a className="btn" href={CONTACT.github} target="_blank" rel="noopener noreferrer">View on GitHub</a>
-          </div>
-          <div className="foot">
-            <span>Mahak Sharma | San Francisco Bay Area</span>
-            <span>Answers come only from a knowledge base Mahak wrote and approved.</span>
+          <div className="head-actions">
+            {messages.length > 0 && (
+              <button className="pill" onClick={newChat}>New chat</button>
+            )}
+            <button
+              className="pill"
+              aria-expanded={contactOpen}
+              aria-controls="contact-panel"
+              onClick={() => setContactOpen((o) => !o)}
+            >
+              {contactOpen ? "Close" : "Contact"}
+            </button>
           </div>
         </div>
+        {contactOpen && (
+          <div id="contact-panel" className="contact-panel">
+            <ContactButtons onCopy={copyEmail} copied={copied} />
+          </div>
+        )}
+      </header>
+
+      <main className={`thread${messages.length === 0 ? " empty" : ""}`} aria-live="polite">
+        <div className="msg assistant opening">
+          <span className="sr-only">Mahak&apos;s AI said:</span>
+          <div className="text">
+            <p className="lead">{OPENING}</p>
+            <p className="lead-ask">{OPENING_ASK}</p>
+          </div>
+        </div>
+
+        {messages.map((m, i) => {
+          const isLast = i === messages.length - 1;
+          const qNum = messages.slice(0, i + 1).filter((x) => x.role === "user").length;
+          const goDeeper = m.role === "assistant" && m.content.startsWith(GO_DEEPER);
+          return (
+            <div key={i} className={`msg ${m.role}`}>
+              <span className="sr-only">{m.role === "user" ? "You said:" : "Mahak's AI said:"}</span>
+              {m.role === "user" && <span className="qn" aria-hidden="true">{String(qNum).padStart(2, "0")}</span>}
+              <div className="text">
+                {!m.content ? (
+                  <span className="typing">Thinking...</span>
+                ) : m.role === "assistant" ? (
+                  <Formatted text={m.content} />
+                ) : (
+                  m.content
+                )}
+              </div>
+              {goDeeper && !(isLast && loading) && <ContactButtons onCopy={copyEmail} copied={copied} />}
+            </div>
+          );
+        })}
+
+        {!limitReached && (suggestions.length > 0 || showTalk) && !loading && (
+          <div className="suggest">
+            <p className="suggest-label">{messages.length === 0 ? "Start with" : "Ask next"}</p>
+            <div className="chips">
+              {suggestions.map((k) => (
+                <button key={k} className="chip" onClick={() => send(QUESTIONS[k], "chip")}>
+                  <span>{LABELS[k] ?? QUESTIONS[k]}</span>
+                  <svg className="arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              ))}
+              {showTalk && (
+                <button
+                  className="chip chip-solid"
+                  aria-expanded={inlineContact}
+                  onClick={() => {
+                    setInlineContact((o) => !o);
+                    setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 50);
+                  }}
+                >
+                  Talk to Mahak
+                </button>
+              )}
+            </div>
+            {inlineContact && showTalk && <ContactButtons onCopy={copyEmail} copied={copied} />}
+          </div>
+        )}
+        <div ref={endRef} />
+      </main>
+
+      <footer className="composer">
+        {limitReached ? (
+          <div className="limit">
+            <p>This chat has reached its 10 questions.</p>
+            <button className="pill pill-solid" onClick={newChat}>Start a new chat</button>
+          </div>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(input);
+            }}
+          >
+            {left <= 2 && turnsUsed > 0 && (
+              <p className="left">{left === 1 ? "1 question left in this chat" : `${left} questions left in this chat`}</p>
+            )}
+            <div className="field">
+              <label htmlFor="question" className="sr-only">Your question</label>
+              <textarea
+                id="question"
+                ref={inputRef}
+                value={input}
+                maxLength={MAX_CHARS}
+                placeholder={narrow ? "Ask your own question" : "Ask anything, like: Has she used the Claude API?"}
+                rows={1}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    send(input);
+                  }
+                }}
+              />
+              <button className="ask" type="submit" disabled={loading || !input.trim()}>
+                Ask
+              </button>
+            </div>
+          </form>
+        )}
+        <p className="fine">
+          Answers approved by Mahak. Questions logged anonymously.{" "}
+          <a href={CONTACT.github} target="_blank" rel="noopener noreferrer">How it’s built</a>
+        </p>
       </footer>
-    </>
+    </div>
   );
 }

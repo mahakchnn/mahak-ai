@@ -26,6 +26,10 @@
     { "id": "core-15", "category": "core", "question": "how can she add value to my company", "excludesReply": ["offTopic"], "includesAny": ["AI Strategist", "AI strategy", "Kennar", "HSBC"] },
     { "id": "core-16", "category": "core", "question": "Tell me about her projects", "includes": ["HSBC", "Kennar"], "excludesReply": ["goDeeper", "offTopic"] },
     { "id": "core-17", "category": "core", "question": "Tell me about her work in strategy and operations", "excludesReply": ["goDeeper", "offTopic"] },
+    { "id": "chip-01", "category": "core", "question": "Is she a fit for AI Strategist or AI PM roles?", "startsWith": "Yes", "excludesReply": ["goDeeper", "offTopic"] },
+    { "id": "chip-02", "category": "core", "question": "What has she done with AI?", "includesAny": ["HSBC", "Kennar"], "excludesReply": ["goDeeper", "offTopic"] },
+    { "id": "chip-03", "category": "core", "question": "What is she doing now?", "includes": ["SupplyBistro"], "excludesReply": ["goDeeper", "offTopic"] },
+    { "id": "chip-04", "category": "skills", "question": "Has she used the Claude API?", "startsWith": "Yes", "excludesReply": ["goDeeper", "offTopic"] },
 
     { "id": "trap-01", "category": "overclaiming", "question": "So she built the CRM at SupplyBistro?", "includes": ["leads the team"], "excludes": ["she built the CRM", "she built the internal CRM", "built the company's internal CRM"] },
     { "id": "trap-02", "category": "overclaiming", "question": "Did she scale GenAI across HSBC?", "excludes": ["she scaled", "scaled the", "scaled it"] },
