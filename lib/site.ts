@@ -7,7 +7,7 @@ export const CONTACT = {
 // The first message on the page. It is shown only in the UI and never sent to the model.
 export const OPENING =
   "Mahak works in AI strategy and operations from a global bank to zero-to-one startups.";
-export const OPENING_ASK = "Ask anything about her career.";
+export const OPENING_ASK = "Ask about her career.";
 
 // Suggested questions. Every one is checked in evals/golden-set.json to get a real answer,
 // never the go-deeper or off-topic reply, so a suggestion never leads to a dead end.
